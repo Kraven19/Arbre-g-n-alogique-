@@ -16,10 +16,6 @@ button,input{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:10px;background:transparent;cursor:pointer;padding:0 14px}
 button:hover{background:#ffffff14}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-header{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:max(20px,env(safe-area-inset-left,0px));width:min(350px,calc(100% - 40px));pointer-events:none}
-h1{font:400 32px/1.05 "Young Serif",Georgia,serif;margin:0 0 8px;text-wrap:balance}
-header{background:#0d2b24d0;border-radius:10px;box-shadow:0 0 0 8px #0d2b24d0}
-header p{margin:0;font-size:15px;color:var(--soft)}
 #find{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);right:max(20px,env(safe-area-inset-right,0px));width:250px}
 #q{width:100%;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--deep);padding:0 14px}
 #q::placeholder{color:var(--soft)}
@@ -51,7 +47,6 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #card button:hover{background:#12312a2b}
 #card #x{position:absolute;right:8px;top:8px;width:44px;padding:0;margin:0;background:none;font-size:20px}
 @media(max-width:760px){
-h1{font-size:24px}header{top:calc(env(safe-area-inset-top,0px) + 70px)}header p{font-size:14px}
 #find{left:16px;right:16px;width:auto;top:calc(env(safe-area-inset-top,0px) + 14px)}
 #m{display:none}nav{left:12px;right:12px;transform:none}
 #card{left:12px;right:12px;width:auto;z-index:2;max-height:46%}
@@ -59,7 +54,6 @@ h1{font-size:24px}header{top:calc(env(safe-area-inset-top,0px) + 70px)}header p{
 </style>
 <div id="app">
 <canvas id="c" tabindex="0" role="img" aria-label="Arbre généalogique. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir."></canvas>
-<header><h1 id="t"></h1><p id="d"></p><p><small id="n"></small></p></header>
 <div id="find"><input id="q" type="search" autocomplete="off" placeholder="Nom, lieu ou année" aria-label="Chercher un nom, un lieu, une année"><div id="hits"></div></div>
 <section id="card" hidden aria-live="polite"></section>
 <div id="tools"><canvas id="m" aria-hidden="true"></canvas>
@@ -122,12 +116,12 @@ const byWeight=[...P].sort((a,b)=>b.n-a.n);
 /* ---------- les six formes : x,y, deux poignées, fin du lien, épaisseur ---------- */
 const S=9,RING=200;
 const VIEWS=[
-{t:'Arbre rond',d:`${WHO} au centre, les ancêtres vers l’extérieur. Une branche bien documentée prend plus de place, une branche arrêtée reste petite.`},
-{t:'Arbre vivant',d:'Les ancêtres forment le feuillage. La plus émouvante, mais les personnes y sont moins bien rangées.'},
-{t:'Rivière',d:`Chaque lignée est un affluent qui coule jusqu’à ${WHO}. Plus il est large, plus on lui connaît d’ancêtres.`},
-{t:'Plan de métro',d:'Une ligne droite par nom de famille. Chaque mère ouvre une correspondance vers sa propre lignée.'},
-{t:'Galaxie',d:`${WHO} au cœur, chaque grand-parent ouvre un bras. Plus une étoile est loin, plus l’ancêtre est ancien.`},
-{t:'Vitrail',d:'Chaque ancêtre est un morceau de verre. Les trous montrent tout de suite les ancêtres qui manquent.'}];
+{t:'Arbre rond'},
+{t:'Arbre vivant'},
+{t:'Rivière'},
+{t:'Plan de métro'},
+{t:'Galaxie'},
+{t:'Vitrail'}];
 const V=VIEWS.length,only=v=>VIEWS.map((_,i)=>+(i==v));
 let W=0,H=0,dpr=1,L=[],cur=new Float32Array(N*S),from=new Float32Array(N*S);
 const metroRow=[];
@@ -161,7 +155,7 @@ function layouts(){
 /* ---------- caméra ---------- */
 let view=0;try{view=clamp(+localStorage.forme||0,0,V-1)|0}catch{}
 let wt=only(view),wf=only(view),morph=1,mt=0,cam={x:0,y:0,k:.1},kfit=.1,fly=null,tour=null,vel=[0,0],sel=null,hov=null,grow=still?99:0,moved=false;
-const fit=v=>{const [a,b,c,d]=L[v].fit,small=W<761,top=small?190:v==2||v==3?185:40,bot=90,pad=small?20:60,side=small?0:v==1?150:v==2||v==3?190:0,k=Math.min((W-pad*2-side)/(c-a+80),(H-top-bot)/(d-b+80));
+const fit=v=>{const [a,b,c,d]=L[v].fit,small=W<761,top=small?70:v==2||v==3?80:30,bot=small?150:90,pad=small?20:60,side=0,k=Math.min((W-pad*2-side)/(c-a+80),(H-top-bot)/(d-b+80));
   return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}};
 /* trajet de van Wijk : on recule, on avance, on se pose */
 const goTo=(t,ms=1500)=>{tour=null;vel=[0,0];if(still){cam={...t};return}
@@ -176,7 +170,7 @@ const show=v=>{if(v==view&&morph==1){goTo(fit(v));return}
   if(still){cur.set(L[v]);wt=only(v)}
   tour=null;const a={...cam},b=fit(v);if(still)cam=b;else fly={at:e=>({x:mix(a.x,b.x,e),y:mix(a.y,b.y,e),k:a.k*Math.pow(b.k/a.k,e)}),t0:mt,ms:1900};
   label()};
-const label=()=>{$('t').textContent=VIEWS[view].t;$('d').textContent=VIEWS[view].d;[...$('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==view));rects()};
+const label=()=>{[...$('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==view));rects()};
 
 /* ---------- dessin ---------- */
 const cv=$('c'),g=cv.getContext('2d'),mm=$('m'),mg=mm.getContext('2d');
@@ -195,7 +189,7 @@ const at=(i,t)=>{const o=i*S,c=P[i].ch.i*S,w=wt[3],x0=cur[c],y0=cur[c+1],ax=cur[
   return T(x,y)};
 const drops=Array.from({length:still?0:130},(_,i)=>({p:P[1+(i*97)%(N-1)],t:Math.random(),s:.4+Math.random()*.5}));
 const stars=Array.from({length:260},()=>[Math.random(),Math.random(),Math.random()]);
-let boxes=[],ui=[];const rects=()=>{ui=['#app header','#find','#tools','#nav','#card','#lines'].map(q=>document.querySelector(q)).filter(e=>!e.hidden).map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
+let boxes=[],ui=[];const rects=()=>{ui=['#find','#tools','#nav','#card','#lines'].map(q=>document.querySelector(q)).filter(e=>!e.hidden).map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
 const free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true};
 const text=(s,x,y,col,a,font)=>{g.font=font;g.textAlign='center';g.globalAlpha=a;g.lineWidth=4;g.strokeStyle='#0d2b24';g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)};
 let last=0,g0=0;
@@ -279,7 +273,7 @@ function choose(p,go){sel=p;const c=$('card');c.hidden=!p;setTimeout(rects);if(!
   const d=p.d,e=p.sex?'e':'',ev=(w,o)=>o&&(o.date||o.lieu)?`${w}${o.date?' '+(/^\d/.test(o.date)?(/^\d{4}/.test(o.date)?'en ':'le '):'')+esc(o.date):''}${o.lieu?', '+esc(o.lieu):''}`:'';
   const life=d.vivant?'Vivant'+e+' : dates et lieux masqués':[ev('Né'+e,d.naissance),ev('Mort'+e,d.deces)].filter(Boolean).join('<br>')||'Dates inconnues';
   const wed=(d.mariages||[]).map(m=>ev('Marié'+e,m)).filter(Boolean).join('<br>');
-  c.innerHTML=`<button id="x" aria-label="Fermer">×</button><h2>${esc(p.name)}</h2>`+(p==ME?`<p>Le point de départ : ${ME.uniq} ancêtres retrouvés.</p>`:
+  c.innerHTML=`<button id="x" aria-label="Fermer">×</button><h2>${esc(p.name)}</h2>`+(p==ME?`<p>Le point de départ : ${ME.uniq} ancêtres retrouvés sur ${MAXG} générations.</p><p>Prouvés : ${ME.proof[0]}, à confirmer : ${ME.proof[1]}, hypothèses : ${ME.proof[2]} (en plus pâle).</p>`:
   `<p>${life}${wed?'<br>'+wed:''}</p><p><b>${PROOF[d.statut]||'À confirmer'}</b></p>`+(d.faits||[]).map(f=>`<p>${esc(f.texte)}${f.statut=='prouve'?'':' (à confirmer)'}</p>`).join('')+(d.note?`<p>${esc(d.note)}</p>`:'')+
   (p.sibs.length?`<p>Frères et sœurs connus : ${p.sibs.map(o=>esc(o.prenoms)).join(', ')}</p>`:'')+
   (!p.fa&&!p.mo?'<p>Parents inconnus : piste à creuser.</p>':'')+
@@ -328,7 +322,6 @@ $('q').oninput=()=>{const w=norm($('q').value).trim().split(/\s+/),ok=o=>w.every
   $('hits').innerHTML=w.join('').length<2?'':[...P.filter(p=>p!=ME&&ok(p)&&!(p.tw&&p.tw.i<p.i)).map(p=>[p.i,p.name,[p.yr,p.pl].filter(Boolean).join(', ')]),...KIN.filter(ok).map(o=>[o.i,o.name,o.sub])].slice(0,7).map(([i,a,b])=>`<button data-i="${i}">${esc(a)}<small>${esc(b)}</small></button>`).join('')||'<button disabled>Personne à ce nom</button>'};
 $('q').onkeydown=e=>{if(e.key=='Enter')$('hits').querySelector('[data-i]')?.click()};
 $('hits').onclick=e=>{const b=e.target.closest('[data-i]');if(b){$('hits').innerHTML='';$('q').value='';choose(P[b.dataset.i],1)}};
-$('n').textContent=`${DATA.titre} : ${ME.uniq} ancêtres sur ${MAXG} générations. Prouvés : ${ME.proof[0]}, à confirmer : ${ME.proof[1]}, hypothèses : ${ME.proof[2]} (en plus pâle).`;
 
 const size=()=>{W=$('app').clientWidth;H=$('app').clientHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;mm.width=150*dpr;mm.height=104*dpr;if(!W||!H)return;layouts();if(morph==1)cur.set(L[view]);const f=fit(view);kfit=f.k;if(!moved){cam=f;fly=null}};
 const ro=new ResizeObserver(size);ro.observe($('app'));size();label();requestAnimationFrame(t=>{last=t;frame(t)});
