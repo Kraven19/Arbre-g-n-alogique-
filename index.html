@@ -256,6 +256,62 @@ const at=(i,t)=>{const o=i*S,c=P[i].ch.i*S,w=wt[3],x0=cur[c],y0=cur[c+1],ax=cur[
     if(s<=l){q=l?s/l:0;x+=w*mix(x0,ax,q);y+=w*mix(y0,ay,q)}else if(s<=l+m){q=m?(s-l)/m:0;x+=w*mix(ax,bx,q);y+=w*mix(ay,by,q)}else{q=n?(s-l-m)/n:0;x+=w*mix(bx,ex,q);y+=w*mix(by,ey,q)}}
   return T(x,y)};
 const drops=Array.from({length:still?0:130},(_,i)=>({p:P[1+(i*97)%(N-1)],t:Math.random(),s:.4+Math.random()*.5}));
+const METRO_DROPS=84;
+let rarete=0;
+function dessineBilles(dt,act,on,rz){
+  if(!drops.length||grow!==99||wt[5]>=.6)return;
+  const metro=wt[3],frein=.2*(wt[0]+wt[1])+.3*wt[2]+.4*metro;
+  const vitesse=1-rarete*frein,secondes=dt/1000;
+  const limite=Math.min(210,Math.max(125,W*.20))*secondes;
+  let visibles=0;
+  for(let i=0;i<drops.length;i++){
+    const d=drops[i],presence=i<METRO_DROPS?1:1-metro;
+    const suit=presence>0&&(!act||on.has(d.p));
+    let pas=d.s*vitesse*secondes;
+    // Contrôler la distance à l'écran, même à la sortie d'un coude.
+    if(suit&&frein>0&&rarete>.001&&pas>0){
+      at(d.p.i,d.t);
+      const x=pt[0],y=pt[1];
+      if(x>=-64&&x<=W+64&&y>=-64&&y<=H+64){
+        at(d.p.i,Math.max(0,d.t-pas));
+        const distance=Math.hypot(pt[0]-x,pt[1]-y);
+        if(distance>limite)pas/=1+rarete*clamp(frein/.2)*(distance/limite-1)
+      }
+    }
+    d.t-=pas;
+    if(d.t<=0){
+      d.p=d.p.ch;
+      if(!d.p||!d.p.ch)d.p=P[1+Math.random()*(N-1)|0];
+      d.t=1
+    }
+    if(!presence||(act&&!on.has(d.p)))continue;
+    at(d.p.i,d.t);
+    const x=pt[0],y=pt[1];
+    if(x<0||x>W||y<0||y>H)continue;
+    if(!ui.some(([l,t,w,h])=>x>=l&&x<=l+w&&y>=t&&y<=t+h))visibles+=presence;
+    g.globalAlpha=.78*presence*(1-wt[5]);g.fillStyle=CREAM;
+    g.beginPath();g.arc(x,y,Math.min(3.2,1.3+rz*.12),0,TAU);g.fill()
+  }
+  // Débit initial dès 32 billes visibles, frein maximal à 6 ou moins.
+  // Lisser la réaction pour éviter les à-coups lors du survol ou du zoom.
+  const cible=clamp((32-visibles)/26);
+  rarete=mix(rarete,cible,1-Math.exp(-dt/420))
+}
+function quadrillageMetro(){
+  const alpha=wt[3]*((sel||tour)?.56:1),pas=W<520?32:42;
+  g.save();g.strokeStyle='#bcdbce';g.lineWidth=1;
+  for(let i=0;i<2;i++){
+    g.globalAlpha=alpha*(i?.105:.043);g.beginPath();
+    for(let x=0;x<W;x+=pas)if(+(x%(pas*4)===0)===i){g.moveTo(x+.5,0);g.lineTo(x+.5,H)}
+    for(let y=0;y<H;y+=pas)if(+(y%(pas*4)===0)===i){g.moveTo(0,y+.5);g.lineTo(W,y+.5)}
+    g.stroke()
+  }
+  g.globalAlpha=alpha*.21;g.beginPath();
+  for(let x=pas*4+.5;x<W;x+=pas*4)for(let y=pas*4+.5;y<H;y+=pas*4){
+    g.moveTo(x-3,y);g.lineTo(x+3,y);g.moveTo(x,y-3);g.lineTo(x,y+3)
+  }
+  g.stroke();g.restore()
+}
 const stars=Array.from({length:260},()=>[Math.random(),Math.random(),Math.random()]);
 let boxes=[],ui=[],targets=[];const rects=()=>{ui=['#find','#tools','#nav','#card','#lines','#journey'].map(q=>document.querySelector(q)).filter(e=>e.offsetWidth&&getComputedStyle(e).visibility!='hidden').map(e=>{const b=e.getBoundingClientRect();return[b.left,b.top,b.width,b.height]})};
 const free=(x,y,w,h)=>{for(const b of boxes)if(x<b[0]+b[2]&&x+w>b[0]&&y<b[1]+b[3]&&y+h>b[1])return false;boxes.push([x,y,w,h]);return true};
@@ -278,6 +334,7 @@ function draw(t,dt){
   {const a=still?0:gal*Math.sin(t*.00016)*.22*clamp(2.2-rz)*(act||tour?0:1);spin.a=spin.a==null?a:spin.a+(a-spin.a)*Math.min(1,dt*.004);if(Math.abs(spin.a)<1e-4)spin.a=0;spin.c=Math.cos(spin.a);spin.s=Math.sin(spin.a)}
   g.lineCap='round';g.lineJoin='round';
   /* décors propres à chaque forme */
+  if(wt[3]>0)quadrillageMetro();
   if(wt[0]>.02){g.strokeStyle='#cfe5d5';g.lineWidth=1;for(let i=1;i<=MAXG;i++){g.globalAlpha=.1*wt[0]*clamp(grow-i+1);g.beginPath();g.arc(X(0),Y(0),i*RING*k,0,TAU);g.stroke()}}
   if(wt[1]>.02){g.globalAlpha=wt[1];g.fillStyle='#092019';g.beginPath();g.ellipse(X(0),Y(330),1500*k,190*k,0,0,TAU);g.fill()}
   if(gal>.02){g.fillStyle='#eaf3e4';for(const[a,b,c]of stars){g.globalAlpha=gal*(.12+.4*c)*(quiet?1:.65+.35*Math.sin(t*.001*(1+c)+a*40));const x=((a*W-cam.x*k*.05*c)%W+W)%W,y=((b*H-cam.y*k*.05*c)%H+H)%H;g.fillRect(x,y,1+c,1+c)}}
@@ -309,11 +366,10 @@ function draw(t,dt){
     else for(let j=0;j<=14;j++){at(p.i,j/14*gr);j?g.lineTo(pt[0],pt[1]):g.moveTo(pt[0],pt[1])}
     g.stroke();
     if(reflet&&z){
-      g.globalAlpha=.32;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
+      g.globalAlpha=.27;g.strokeStyle=reflet;g.lineWidth=clamp(g.lineWidth*.23,1,2.4);g.stroke()
     }}
   /* lumières qui descendent vers vous */
-  if(grow==99&&glass<.6)for(const d of drops){d.t-=d.s*dt/1000;if(d.t<=0){d.p=d.p.ch;if(!d.p||!d.p.ch)d.p=P[1+Math.random()*(N-1)|0];d.t=1}
-    if(act&&!on.has(d.p))continue;at(d.p.i,d.t);if(pt[0]<0||pt[0]>W||pt[1]<0||pt[1]>H)continue;g.globalAlpha=.9*(1-glass);g.fillStyle='#fff';g.beginPath();g.arc(pt[0],pt[1],Math.min(3.2,1.3+rz*.12),0,TAU);g.fill()}
+  dessineBilles(dt,act,on,rz);
   /* personnes */
   for(const p of P){const o=p.i*S,gr=clamp((grow-p.g)*1.6);T(cur[o],cur[o+1]);const x=p.x=pt[0],y=p.y=pt[1];if(!gr||x<-60||x>W+60||y<-60||y>H+60)continue;
     const hi=on.has(p),me=p==ME,r=(me?Math.max(6,15*k):clamp(12*k,1.1,13))*(hi?1.35:1)*gr,al=act&&!hi?.25:1;
@@ -331,7 +387,7 @@ function draw(t,dt){
     }
     if(me&&!still){const q=t/2200%1;g.globalAlpha=(1-q)*.6;g.lineWidth=1.5;g.strokeStyle=CREAM;g.beginPath();g.arc(x,y,r+q*26,0,TAU);g.stroke()}
     if(p==sel){g.globalAlpha=1;g.lineWidth=2.5;g.strokeStyle='#fff';g.beginPath();g.arc(x,y,r+6,0,TAU);g.stroke()}}
-  if(sel&&sel.tw){const a=sel,b=sel.tw;g.globalAlpha=.9;g.strokeStyle='#fff';g.lineWidth=1.6;g.setLineDash([4,6]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2-60,b.x,b.y);g.stroke();g.setLineDash([])}
+  if(sel&&sel.tw){const a=sel,b=sel.tw;g.globalAlpha=.78;g.strokeStyle=CREAM;g.lineWidth=1.6;g.setLineDash([4,6]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2-60,b.x,b.y);g.stroke();g.setLineDash([])}
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
   const far=clamp((2.3-rz)/.8)*clamp((grow-MAXG+4)/3);
   const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
