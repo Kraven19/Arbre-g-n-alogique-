@@ -277,6 +277,22 @@ function positionsRadiales(vivant){
   return place
 }
 const cercle=positionsRadiales(false),ramure=positionsRadiales(true);
+// Arbre rond de Thomas. Décaler les lignées sans changer l'ordre des familles.
+if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
+  const axes=[
+    [90,137,[0,0,-4,8,9]],
+    [137,179,[0,0,-2,3,4]],
+    [179,365,[0,0,18,36,43,44,28,16,8,3]],
+    [365,450,[0,0,5,0,7,14,16,17,17,16,11,6,3]]
+  ];
+  for(const p of P){
+    if(p.g<2)continue;
+    const [lo,hi,delta]=axes[p.q],a=cercle[p.i]*360+90;
+    const shift=delta[p.g]||0;
+    const taper=shift<0?clamp((a-lo)/22):clamp((hi-a)/(p.q===2?140:p.q===3?80:27));
+    cercle[p.i]+=shift*taper/360;
+  }
+}
 const metroRow=[];
 {const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
   for(let i=c.length-1;i>=0;i--){const m=c[i].mo;if(!m)continue;const b=chain(m);
