@@ -404,16 +404,9 @@ nav button{padding:0 6px;font-size:12px}
 #pisteCorps figure{margin:0 0 14px;padding:16px;border:1px solid #b5caba;background:#e8f0e7;border-radius:14px}
 #pisteCorps figcaption{margin-bottom:14px;text-align:center}
 #pisteCorps small{display:block;font-size:13px;color:#3e5b50}
-.pisteRang{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(105px,45%),1fr));gap:10px;text-align:center}
-.pisteParent,.pisteEnfant{background:#fffdf6;border:1px solid #b4cabb;border-radius:9px;padding:9px 5px}
-.pisteParent{display:flex;flex-direction:column;justify-content:center}
-.pisteParent strong{font:400 18px/1.2 var(--serif)}
-.pisteParent small:first-child{padding-bottom:7px;margin-bottom:8px;border-bottom:1px solid #cad7cc}
-.pisteUnion{margin:8px auto;padding:7px 5px;background:#174b3d;color:#fffdf6;border-radius:8px;text-align:center;font-weight:600;font-size:14px}
 #pisteCorps .pisteLegende{margin:9px auto 6px;text-align:center;font-size:14px;font-weight:600}
 .pisteActe{border-top:1px solid #12312a33;padding:12px 0 6px;overflow-wrap:anywhere}
 .ouvrirActe{background:#e2eee6;color:#124c3b;font-weight:600;margin:6px 6px 6px 0;text-decoration:underline;text-underline-offset:3px}
-.pisteParent{min-width:0;overflow-wrap:anywhere}
 .pisteActe a{display:inline-flex;align-items:center;padding:6px 0;min-height:44px;margin-right:15px;font-weight:600;color:#145448;text-underline-offset:3px}
 #pisteRetour{width:100%;background:#123d32;color:white;margin-top:8px}
 @media(max-width:520px){
@@ -424,8 +417,6 @@ nav button{padding:0 6px;font-size:12px}
  #pisteAvis{padding:10px 14px}
  #pisteCorps{padding:12px 14px 16px}
  #pisteCorps figure{padding:10px}
- .pisteParent strong{font-size:16px}
- .pisteRang{gap:6px}
 }
 @media(max-height:440px){#candidature header{padding-block:6px}#candidature h2{font-size:19px}#pisteAvis{padding-block:6px}}
 </style>
@@ -441,41 +432,35 @@ nav button{padding:0 6px;font-size:12px}
 #ll .piste small{color:#d5e7db;margin-top:3px}
 #ll .piste svg{width:21px}
 #candidature{width:min(820px,calc(100% - 16px))}
-.schema{--fil:#327760;--doute:#995309;text-align:left}
-.schema .noeud{background:#fffef8;border:1px solid #91b4a1;border-radius:10px;padding:9px 12px;color:#12312a;box-shadow:0 2px 3px #1536290a}
-.schema .noeud b{display:block;font:500 17px/1.2 var(--serif)}
-.schema .depart{background:#144638;color:white;border:0}
-#pisteCorps .depart small{color:#d4ede0}
-.schema ul{list-style:none;padding:0;margin:0 0 0 16px}
-.schema li{position:relative;padding:14px 0 0 22px;--trait:solid;--teinte:var(--fil)}
-.schema li.doute{--trait:dashed;--teinte:var(--doute)}
-.schema li:before,.schema li:after{content:"";position:absolute;left:0;top:0;border-left:2px var(--trait) var(--teinte);height:100%}
-.schema li:last-child:before{height:39px}
-.schema li:after{top:38px;height:0;width:22px;border:0;border-top:2px var(--trait) var(--teinte)}
-.schema .doute>.noeud{border:1px dashed var(--doute);background:#fff5e0}
-#pisteCorps .schema .doute>.noeud>small:first-child{color:#824207;font-weight:bold}
-.schema .pisteRang{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));text-align:left}
-.schema .pisteRang .noeud{box-shadow:none}
 #pisteCorps details{margin-top:12px}
 #pisteCorps summary{padding:12px 0;cursor:pointer;font-weight:600;min-height:44px}
-#pisteCorps .noeud details{margin:0}
-#pisteCorps .noeud summary{color:#174b3d;text-decoration:underline;padding:10px 0 2px;font-size:14px}
-#pisteCorps .noeud .pisteActe{font-size:14px}
-#pisteCorps .noeud .pisteActe b{font:600 14px/1.35 Figtree,system-ui}
-@media(min-width:700px){.schema ul.bifurcation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-left:10px}
-.schema ul.bifurcation>li{padding:18px 0 0}
-.schema ul.bifurcation>li:before{left:50%;height:18px}
-.schema ul.bifurcation>li:after{display:none}
-.schema ul.bifurcation>li:has(details[open]){grid-column:1/-1}}
 @media(max-height:540px) and (max-width:619px){#find{width:auto;left:10px}}
-.schema .legende{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin:0 0 12px;color:#244a3c;font-size:13px}
-.schema .legende span:before{content:"";display:inline-block;width:22px;border-top:2px solid var(--fil);vertical-align:middle;margin-right:6px}
-.schema .legende span+span:before{border-top:2px dashed var(--doute)}
-@media(max-width:540px){.schema ul{margin-left:7px}.schema li{padding-left:12px}.schema li:after{width:12px}.schema .noeud{padding:8px}.schema .noeud b{font-size:16px}}
+/* Dossier d'une piste : la question d'abord, puis une rangée par génération, puis les pièces. */
+#pisteTitre:focus{outline:none}
+#pisteCorps #pisteAvis{margin:0 0 14px;padding:10px 12px;border:1px solid #dab16e;border-radius:10px;font-size:14px;line-height:1.4}
+#pisteAvis svg{width:20px}
+#pisteCorps .bilan{margin:0 0 6px;font:400 19px/1.35 var(--serif)}
+#pisteCorps .manque{margin:12px 0 0;padding:10px 14px;border-left:3px solid #995309;background:#fff5e0;border-radius:0 10px 10px 0}
+#pisteCorps .manque b{display:block;font-size:14px;color:#824207}
+#pisteCorps h3{margin:24px 0 8px;font:400 20px/1.25 var(--serif)}
+.gens{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+@media(min-width:620px){.gens{grid-template-columns:1fr 1fr}.gens>li:has(details[open]),.gens>li:only-child{grid-column:1/-1}}
+.gens>li{padding:10px 12px;border:1px solid #91b4a1;border-left:4px solid #327760;border-radius:10px;background:#fffef8;overflow-wrap:anywhere}
+.gens>li.doute{border-style:dashed;border-color:#995309;border-left:4px dashed #995309;background:#fffaf0}
+.gens b.nom{display:block;font:500 18px/1.25 var(--serif)}
+#pisteCorps .gens small{font-size:14px;color:#3e5b50}
+.etat{float:right;margin:1px 0 4px 10px;padding:2px 9px;border-radius:20px;background:#dcebe0;color:#174b3d;font-size:13px;font-weight:600}
+.doute .etat{background:#ffe6b8;color:#6f3a05}
+#pisteCorps .gens summary{min-height:44px;padding:11px 0 0;font-size:14px;color:#174b3d;text-decoration:underline;text-underline-offset:3px}
+#pisteCorps .gens details{margin:0}
+#pisteCorps .pisteActe br{display:none}
+#pisteCorps .pisteActe .ouvrirActe{margin:6px 12px 6px 0}
+#pisteCorps .toutesPieces>summary{font:400 20px/1.25 var(--serif)}
+#ll .piste .pre{display:none}
 </style>
 <dialog id="candidature" aria-labelledby="pisteTitre" aria-describedby="pisteAvis">
-  <header><div class="kicker">Branche candidate · Hors de l’arbre</div><h2 id="pisteTitre"></h2>
-    <button id="pisteFermer" autofocus aria-label="Fermer le dossier">×</button></header>
+  <header><div class="kicker">Piste à confirmer</div><h2 id="pisteTitre" tabindex="-1" autofocus></h2>
+    <button id="pisteFermer" aria-label="Fermer le dossier">×</button></header>
   <div id="pisteAvis"></div>
   <div id="pisteCorps" tabindex="0" role="region" aria-label="Famille documentée et sources"></div>
 </dialog>
@@ -2362,7 +2347,7 @@ function fichesGeneanet(d){
       '<p>'+sourceLink(f.url,'Consulter la fiche Geneanet')+'</p>').join('')+'</details>'
 }
 // Un repère sert à ouvrir un dossier, jamais à créer une parenté.
-const pistes=DATA.candidates||[],dialoguePiste=$('candidature');
+const pistes=DATA.candidates||[],dialoguePiste=$('candidature'),avisDossier=$('pisteAvis');
 let pistesVisibles=false;
 const parRepere=new Map();
 const raccords=new Set();
@@ -2384,7 +2369,7 @@ function dessinerPistes(act){
     if(!groupe||groupe.every(d=>montres.has(d))||deja.has(p.id)||grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
     if(act&&act!==p)continue;
     if(etiquettes.some(a=>Math.abs(a.x-p.x)<a.w/2+5&&Math.abs(a.y-p.y)<23))continue;
-    const titre=groupe.length>1?groupe.length+' pistes':groupe[0].titre.replace(/^Pistes autour de /,'');
+    const titre=groupe.length>1?(compact()?p.fn+' · '+groupe.length:groupe.length+' pistes · '+p.fn):titrePiste(groupe[0]);
     g.font='600 13px Figtree,system-ui';
     const w=Math.min(W*.54,178,Math.ceil(g.measureText(titre).width)+32);
     let s=titre;
@@ -2401,75 +2386,93 @@ function dessinerPistes(act){
     }
     if(deja.size>=(compact()?4:10))break
   }
+  /* Les pistes sans étiquette, faute de place, gardent un anneau à toucher ; les voisines se regroupent. */
+  const anneaux=[];
+  for(const p of act?[act]:byWeight){
+    const groupe=parRepere.get(p.id);
+    if(!groupe||deja.has(p.id)||grow<p.g+.65||p.x<0||p.y<0||p.x>W||p.y>H)continue;
+    if(ui.some(([x,y,w,h])=>p.x>x-6&&p.x<x+w+6&&p.y>y-6&&p.y<y+h+6))continue;
+    const voisin=anneaux.find(a=>Math.hypot(a.x-p.x,a.y-p.y)<22);
+    if(voisin)voisin.groupe=[...new Set([...voisin.groupe,...groupe])];else anneaux.push({x:p.x,y:p.y,w:28,h:28,groupe})
+  }
+  for(const a of anneaux){
+    const n=a.groupe.length,r=n>1?9:5;
+    g.lineWidth=2;g.strokeStyle='#ffcf79';g.fillStyle='#0d2b24';g.beginPath();g.arc(a.x,a.y,r,0,TAU);g.fill();g.stroke();
+    if(n>1){g.font='600 12px Figtree,system-ui';g.fillStyle='#ffe0a6';g.textAlign='center';g.textBaseline='middle';g.fillText(n,a.x,a.y+.5)}
+    targets.splice(etiquettes.length,0,a) // avant les noms de branches, après les étiquettes
+  }
   for(const {x,y,w,texte} of etiquettes){
     g.fillStyle='#ffcf79';g.beginPath();g.roundRect(x-w/2,y-17,w,34,10);g.fill();
     g.fillStyle='#392207';g.textAlign='center';g.textBaseline='middle';g.fillText(texte,x,y)
   }
   g.restore()
 }
-function schemaPiste(d,parents,enfants){
-  const nœud=(titre,role,detail='',classe='')=>'<div class="noeud '+classe+'"><small>'+esc(role)+'</small><b>'+esc(titre)+'</b>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div>';
-  const legende='<div class="legende"><span>Lien documenté</span><span>À vérifier</span></div>';
-  if(!d.liens){
-    const groupe='<div class="noeud"><small>Parenté à vérifier · '+esc(d.nature||'Piste')+'</small><div class="pisteRang">'+parents+'</div>'+
-      (d.union?'<div class="pisteUnion">'+esc(d.union)+'</div>':'')+'</div>';
-    return '<div class="schema">'+nœud(nomRepere(d),'Repère dans la recherche','','depart')+
-      '<ul><li class="doute">'+groupe+(enfants?'<ul><li><div class="noeud"><small>Enfants reconnus du couple</small><div class="pisteRang">'+enfants+'</div></div></li></ul>':'')+'</li></ul></div>'
-  }
-  const objets=new Map(d.famille.map(o=>[o.cle,o])),vus=new Set();
-  const nom=id=>objets.get(id)?.nom||nomProche(B.get(id));
-  const recherche=norm(($('lines').hidden?$('q'):$('lq')).value).trim();
-  const priorite=id=>recherche&&norm(nom(id)).includes(recherche)?1:0;
-  const creer=(id,role,trace=[],enColonne=false)=>{
-    if(trace.includes(id))return '';
-    vus.add(id);
-    const o=objets.get(id),suite=d.liens.filter(l=>l.enfant===id).sort((a,b)=>priorite(b.parent)-priorite(a.parent)||a.role.localeCompare(b.role));
-    const date=o?.origine.split(' · ')[0]||'';
-    let noeud=nœud(nom(id),role,/\d{4}/.test(date)?date:'',trace.length?'':'depart');
-    const pieces=d.actes.filter(a=>a.concernes?.includes(id));
-    if(trace.length&&pieces.length)noeud=noeud.slice(0,-6)+'<details><summary>Sources ('+pieces.length+')</summary>'+pieces.map(actePiste).join('')+'</details></div>';
-    const partager=!enColonne&&suite.length===2;
-    return noeud+(suite.length?(partager?'<ul class="bifurcation">':'<ul>')+suite.map(l=>{
-      const doute=l.statut!=='prouve',texte=(l.role==='pere'?'Père':'Mère')+(doute?' ? · '+(l.statut==='hypothese'?'hypothèse':'à confirmer'):' · documenté');
-      return '<li class="'+(doute?'doute':'')+'">'+creer(l.parent,texte,[...trace,id],enColonne||partager)+'</li>'
-    }).join('')+'</ul>':'')
+const deNom=n=>(/^[aeiouh]/i.test(norm(n))?'d’':'de ')+n;
+const elider=t=>t.replace(/\bde (?=[AEIOUÉÈÊ])/g,'d’');
+const titrePiste=g=>g.titre.replace(/^Pistes autour de /,'');
+function schemaPiste(d){
+  const carte=(nom,relation,detail,etat,doute,pieces='')=>'<li class="'+(doute?'doute':'')+'">'+(etat?'<span class="etat">'+etat+'</span>':'')+
+    '<b class="nom">'+esc(nom)+'</b>'+[relation,detail].filter(Boolean).map(t=>'<small>'+esc(t)+'</small>').join('')+pieces+'</li>';
+  const rang=(titre,cartes)=>'<h3>'+esc(titre)+'</h3><ul class="gens">'+cartes.join('')+'</ul>';
+  if(!d.liens)return rang(d.nature||'Famille étudiée',d.famille.map(o=>carte(o.nom,o.origine,o.mere?'Mère : '+o.mere:'','',true)))+
+    (d.union?'<p>'+esc(d.union)+'</p>':'')+
+    (d.enfants?.length?rang('Enfants reconnus du couple',d.enfants.map(o=>carte(o.nom,o.detail,'','',false))):'');
+  const objets=new Map(d.famille.map(o=>[o.cle,o])),nom=id=>objets.get(id)?.nom||nomProche(B.get(id));
+  const vus=new Set([d.depart]);
+  const personne=id=>{
+    const o=objets.get(id),date=o?.origine.split(' · ')[0]||'',liens=d.liens.filter(l=>l.parent===id);
+    const pieces=d.actes.filter(a=>a.concernes?.includes(id)),doute=liens.some(l=>l.statut!=='prouve')||!liens.length;
+    return carte(nom(id),liens.map(l=>(l.role==='pere'?'Père ':'Mère ')+deNom(nom(l.enfant))).join(' · '),/\d{4}/.test(date)?date:'',
+      !liens.length?'':liens.some(l=>l.statut==='hypothese')?'Hypothèse':doute?'À confirmer':'Lien prouvé',doute,
+      pieces.length?'<details><summary>'+pieces.length+(pieces.length>1?' pièces':' pièce')+'</summary>'+pieces.map(actePiste).join('')+'</details>':'')
   };
-  const tronc=creer(d.depart,'Point de départ');
+  /* Une rangée par génération : chaque carte dit de qui la personne est le père ou la mère. */
+  let html='',rangs=[d.depart];
+  for(let n=1;rangs.length;n++){
+    const suite=[];
+    for(const id of rangs)for(const l of d.liens.filter(l=>l.enfant===id).sort((a,b)=>b.role.localeCompare(a.role)))
+      if(!vus.has(l.parent)){vus.add(l.parent);suite.push(l.parent)}
+    if(suite.length)html+=rang(n===1?'Ses parents possibles':n===2?'Grands-parents':n===3?'Arrière-grands-parents':n+' générations plus haut',suite.map(personne));
+    rangs=suite
+  }
   const autres=d.famille.filter(o=>!vus.has(o.cle));
-  return '<div class="schema">'+legende+tronc+(autres.length?'<details><summary>Autres membres de la famille ('+autres.length+')</summary>'+
-    autres.map(o=>creer(o.cle,'Branche collatérale')).join('')+'</details>':'')+'</div>'
+  return html+(autres.length?rang('Autres personnes étudiées',autres.map(o=>personne(o.cle))):'')
 }
 const rupture='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 15l-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 5 0M15 9l1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-5 0M9 21l6-18"/></svg>';
 function nomRepere(g){return g.contexte||nomProche(B.get(g.repere))}
-function avisPiste(g){return g.avis||'Lien avec '+nomRepere(g)+' inconnu'}
+function avisPiste(g){return g.liens?g.famille.length+(g.famille.length>1?' personnes étudiées':' personne étudiée'):'Lien à trouver avec '+nomRepere(g)}
 function boutonPiste(g){
   return '<button class="piste" data-piste="'+pistes.indexOf(g)+'" aria-haspopup="dialog">'+rupture+
-    '<span><b>Branche candidate · '+esc(g.titre)+'</b><small>'+esc(avisPiste(g))+'</small></span></button>'
+    '<span><b><span class="pre">Piste · </span>'+esc(titrePiste(g))+'</b><small>'+esc(avisPiste(g))+'</small></span></button>'
 }
 function pistesPour(id){
   if(id===ME.id&&pistes.length>1)return '<details class="cataloguePistes"><summary>'+pistes.length+
-    ' branches candidates · liens inconnus</summary>'+pistes.slice().sort((a,b)=>a.titre.localeCompare(b.titre,'fr')).map(boutonPiste).join('')+'</details>';
+    ' pistes à confirmer</summary>'+pistes.slice().sort((a,b)=>titrePiste(a).localeCompare(titrePiste(b),'fr')).map(boutonPiste).join('')+'</details>';
   return pistes.filter(g=>g.repere===id||id===ME.id||g.autres?.includes(id)).map(boutonPiste).join('')
 }
 function actePiste(a){
   const f=a.copie&&captures({captures:[a.copie]})[0];
-  return '<div class="pisteActe"><b>'+esc(a.titre)+'</b><small>'+esc(a.reference)+'</small>'+
+  return '<div class="pisteActe"><b>'+esc(a.titre)+'</b><small>'+esc(isWeb(a.url)?a.reference.replace(/ · (\d{1,2} \S+ 20\d\d) · https?:\S+$/,' · consulté le $1').replace(/ · https?:\S+$/,''):a.reference)+'</small>'+
     (f?sourceLink(f.split('/').map(encodeURIComponent).join('/'),'Voir la copie ↗'):'')+
     copiesPubliques(a)+(isWeb(a.url)?sourceLink(a.url,'Consulter la source ↗'):'')+'</div>'
 }
 function voirPiste(b){
   const g=pistes[Number(b.dataset.piste)],nom=nomRepere(g);
   if(tour&&!tour.paused)stage(tour.i,true);
-  $('pisteTitre').textContent=g.titre;
-  $('pisteAvis').innerHTML=rupture+'<strong>'+esc(avisPiste(g))+'</strong>';
-  const parents=g.famille.map(o=>'<div class="pisteParent">'+
-    (o.mere?'<small>Mère '+(/^[aeiouyh]/i.test(o.nom)?'d’':'de ')+esc(o.nom)+'<br><b>'+esc(o.mere)+'</b></small>':'')+
-    '<strong>'+esc(o.nom)+'</strong><small>'+esc(o.origine)+'</small></div>').join('');
-  const enfants=(g.enfants||[]).map(o=>'<div class="pisteEnfant"><b>'+esc(o.nom)+'</b><small>'+esc(o.detail)+'</small></div>').join('');
+  $('pisteTitre').textContent=g.titre.startsWith('Pistes autour de ')?'Autour '+deNom(titrePiste(g)):g.titre;
+  avisDossier.innerHTML=rupture+'<span>Hors de l’arbre tant que le lien avec <strong>'+esc(nom)+'</strong> n’est pas prouvé.</span>';
+  const prouves=(g.liens||[]).filter(l=>l.statut==='prouve').length,restent=(g.liens||[]).length-prouves;
+  const generique=g.titre.startsWith('Pistes autour de ');
+  const pl=(n,un,des)=>n+' '+(n>1?des:un);
+  const debut=g.liens?'<p class="bilan">'+pl(prouves,'lien prouvé','liens prouvés')+', '+pl(restent,'lien à confirmer','liens à confirmer')+'.</p>'+
+    (generique?'':'<p>'+esc(g.raison)+'</p>')+
+    (prouves&&restent?'<p>Si un lien à confirmer tombe, tout ce qui se trouve au-dessus tombe avec lui.</p>':''):'<p>'+esc(g.raison)+'</p>';
   const actes=g.actes.map(actePiste).join('');
-  $('pisteCorps').innerHTML='<figure><figcaption><small>'+esc(g.lieu)+'</small></figcaption>'+schemaPiste(g,parents,enfants)+
-    '</figure><p>'+esc(g.raison)+'</p><p>'+esc(g.precision)+'</p><h3>Ce qui reste à vérifier</h3><p>'+esc(g.recherche)+'</p>'+
-    (actes?'<h3>Pièces du dossier</h3>'+actes:'')+'<button id="pisteRetour">Fermer le dossier</button>';
+  $('pisteCorps').innerHTML=debut+'<div class="manque"><b>Ce qui reste à vérifier</b>'+esc(elider(g.recherche))+'</div>'+
+    schemaPiste(g)+(generique?'':'<h3>Ce que disent les pièces</h3><p>'+esc(g.precision)+'</p><p><small>'+esc(g.lieu)+'</small></p>')+
+    (actes?'<details class="toutesPieces"'+(g.actes.length<4?' open':'')+'><summary>'+(g.actes.length>1?'Les '+g.actes.length+' pièces du dossier':'La pièce du dossier')+'</summary>'+actes+'</details>':'')+
+    '<button id="pisteRetour">Fermer le dossier</button>';
+  $('pisteCorps').prepend(avisDossier);
   $('pisteRetour').onclick=()=>dialoguePiste.close();
   (b.isConnected?b:cv).focus({preventScroll:true});
   dialoguePiste.showModal();
@@ -2751,7 +2754,7 @@ const fillLines=()=>{
     $('ll').innerHTML=choixPistes.filter(g=>{
       const noms=plain0([g.titre,g.lieu,nomRepere(g),g.avis,...g.famille.map(o=>o.nom),...(g.enfants||[]).map(o=>o.nom)].join(' '));
       return s.split(/\s+/).every(t=>noms.includes(t))
-    }).sort((a,b)=>a.titre.localeCompare(b.titre,'fr')).map(boutonPiste).join('')||'<p>Aucune piste trouvée</p>';
+    }).sort((a,b)=>titrePiste(a).localeCompare(titrePiste(b),'fr')).map(boutonPiste).join('')||'<p>Aucune piste trouvée</p>';
     return
   }
   if(liste==='fratries'){
