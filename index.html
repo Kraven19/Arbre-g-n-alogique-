@@ -2330,7 +2330,7 @@ function draw(t,dt){
     const hi=on.has(p),me=p==ME,r=(me?Math.max(6,15*k):clamp(12*k,1.1,13))*(hi?1.35:1)*gr,al=act&&!hi?.25:1;
     const choisi=p===sel;
     if(glass>.5&&!me){if(choisi){g.globalAlpha=1;g.lineWidth=3;g.strokeStyle='#fff';const cx=X(0),cy=Y(0),a=secteur(p)[0]*TAU+Math.PI/2,b=secteur(p)[1]*TAU+Math.PI/2;g.beginPath();g.arc(cx,cy,(p.g+.5)*RING*k,a,b);g.arc(cx,cy,(p.g-.5)*RING*k,b,a,true);g.closePath();g.stroke()}continue}
-    if(wt[1]>.05&&!(pistesVisibles&&propositions.some(a=>a.p===p))&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)){g.fillStyle=p.col;const l=52*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
+    if(wt[1]>.05&&!(pistesVisibles&&propositions.some(a=>a.p===p))&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)){g.fillStyle=p.col;const l=(pistesVisibles?34:52)*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
     if(gal>.05&&!me){const tw=quiet?1:.75+.25*Math.sin(t*.002+p.i*2.1);g.fillStyle=p.col;g.globalAlpha=al*gal*.2*tw;g.beginPath();g.arc(x,y,r*2.8+1.5,0,TAU);g.fill()}
     g.globalAlpha=al;g.beginPath();g.arc(x,y,r,0,TAU);
     if(!me&&gal<.5&&(!p.ok||wt[3]>.5)){g.fillStyle='#0d2b24';g.fill();g.lineWidth=r>3?Math.max(1.4,r*.3):Math.max(.7,r*.45);g.strokeStyle=wt[3]>.5&&p.ok?CREAM:p.col;g.stroke()}
@@ -2362,6 +2362,48 @@ function draw(t,dt){
     return
   }
   dessinerPistes(sel);
+  // Chercher une place pour les noms sans déplacer les personnes ni leurs liens.
+  const protection=pistesVisibles&&morph===1&&L[view].traces;
+  const grille=protection?new Map():null;
+  function ajouterSegment(x,y,u,v,r){
+    const l=Math.min(x,u)-r,h=Math.min(y,v)-r,b=Math.max(x,u)+r,d=Math.max(y,v)+r;
+    if(b<0||d<0||l>W||h>H)return;
+    const z={x,y,u,v,r};
+    for(let i=Math.floor(Math.max(0,l)/72);i<=Math.min(W,b)/72;i++)
+    for(let j=Math.floor(Math.max(0,h)/48);j<=Math.min(H,d)/48;j++){
+      const c=i*4096+j;
+      if(!grille.has(c))grille.set(c,[]);
+      grille.get(c).push(z)
+    }
+  }
+  function obstacle(l,h,w,d){
+    for(let i=Math.floor(Math.max(0,l)/72);i<=(l+w)/72;i++)
+    for(let j=Math.floor(Math.max(0,h)/48);j<=(h+d)/48;j++){
+      const liste=grille.get(i*4096+j);if(!liste)continue;
+      for(const {x,y,u,v,r} of liste){
+        const dx=u-x||1e-9,dy=v-y||1e-9;
+        const a=(l-r-x)/dx,b=(l+w+r-x)/dx,c=(h-r-y)/dy,e=(h+d+r-y)/dy;
+        if(Math.max(0,Math.min(a,b),Math.min(c,e))<=Math.min(1,Math.max(a,b),Math.max(c,e)))return true
+      }
+    }
+    return false
+  }
+  if(protection){
+    const A=L[view];
+    function proteger(tr,r){
+      if(!tr)return;
+      let [x,y]=T(tr[0],tr[1]);
+      for(let j=2;j<tr.length;j+=2){
+        const [u,v]=T(tr[j],tr[j+1]);ajouterSegment(x,y,u,v,r);x=u;y=v
+      }
+    }
+    if(view!==5)for(const p of P){
+      proteger(A.traces[p.i],Math.max(1,A[p.i*S+8]*k*.5));
+      const r=clamp(12*k,2,13)+1+(communs.has(p)?clamp(5*k,1.6,5):0);
+      if(p.x>=-r&&p.x<=W+r&&p.y>=-r&&p.y<=H+r)boxes.push([p.x-r,p.y-r,2*r,2*r])
+    }
+    for(const r of renvois)if(r.vu)ajouterSegment(r.e.x,r.e.y,r.x,r.y,r.r+1)
+  }
   const prioriteAlgerie=compact()&&cam.k>=.15&&pointsPistes.some(z=>z.a.recherche);
   if(prioriteAlgerie)nomsPistes(true);
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
@@ -2397,8 +2439,31 @@ function draw(t,dt){
   const montre=new Set(),noms=new Set();
   const essaie=(p,n)=>{const l=lignes(p,n);g.font='500 14px Figtree,sans-serif';let w=0;for(const x of l)w=Math.max(w,g.measureText(x).width);
     const avant=p.ln;p.ln=l;const b=[p.x-w/2-5,ly(p)-2,w+10,l.length*LH+4];
+    if(protection&&view!==5){
+      const h=b[3],w=b[2],r=p===ME?19:clamp(12*k,3,13)+5;
+      const places=[[0,r],[0,-r-h]];
+      for(const sign of [-1,1]){
+        const d=sign*(w/2+r);
+        places.push([d,-h/2],[d,r-4],[d,4-r-h]);
+        for(const z of [.22,.42,.5])places.push([w*z*sign,r],[w*z*sign,-r-h])
+      }
+      for(const sign of [-1,1])for(const dy of [-1,1])
+        places.push([sign*(w/2+r+3),dy*(r+h/2+6)-h/2]);
+      let secours=null;
+      for(const [dx,dy] of places){
+        const x=p.x+dx-w/2,y=p.y+dy;
+        if(x<1||x+w>=W||y<1||y+h>=H||!free(x,y,w,h))continue;
+        boxes.pop();
+        secours??=[x,y];
+        if(!obstacle(x+2,y+2,w-4,h-4)){secours=[x,y,true];break}
+      }
+      if(!secours){p.ln=avant;return false}
+      if(!secours[2]&&n>2&&p!==act){p.ln=avant;return false}
+      b[0]=secours[0];b[1]=secours[1]
+    }
     if(!free(...b)){p.ln=avant;return false}
-    montre.add(p);cnt++;targets.push({person:p,x:p.x,y:b[1]+b[3]/2,w:w+8,h:b[3]});return true};
+    p.nomDX=b[0]+b[2]/2-p.x;p.nomDY=b[1]+2-p.y;
+    montre.add(p);cnt++;targets.push({person:p,x:p.x+p.nomDX,y:b[1]+b[3]/2,w:w+8,h:b[3]});return true};
   // d'abord la lignée choisie et le point de départ, puis du plus proche au plus lointain
   // au palier des lignées, les plus fournies passent d'abord ; ensuite, les plus proches
   const ordre=P.filter(vu).sort((a,b)=>(on.has(b)||b==ME)-(on.has(a)||a==ME)||(base==1?b.n-a.n:dist(a)-dist(b)));
@@ -2407,8 +2472,8 @@ function draw(t,dt){
     if(!n||(n==1&&!(p.head&&(p.n>6||p.g<5)&&!noms.has(p.sn))))continue;
     for(;n;n--)if(essaie(p,n)){noms.add(p.sn);break}}
   for(const p of P){const ok=montre.has(p);
-    p.la=still?+ok:clamp(p.la+(ok?dt:-dt)/160);
-    if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=ly(p);p.ln.forEach((l,i)=>text(l,p.x,y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
+    p.la=(still||protection)?+ok:clamp(p.la+(ok?dt:-dt)/160);
+    if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=protection?p.y+p.nomDY:ly(p);p.ln.forEach((l,i)=>text(l,p.x+(protection?p.nomDX:0),y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
   if(far>0&&!sel&&!tour)REG.forEach(r=>{
     const[x,y,n,b]=r.lab;
     const detail=W>=380&&n>10&&b<9e3?' depuis '+b:'';
