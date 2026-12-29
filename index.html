@@ -906,22 +906,44 @@ const VIEWS=[
 {t:'Vitrail'}];
 const V=VIEWS.length,only=v=>VIEWS.map((_,i)=>+(i==v));
 let W=0,H=0,dpr=1,L=[],cur=new Float32Array(N*S),from=new Float32Array(N*S);
-// Espacer les personnes d'une génération sans intervertir les familles.
-// Les deux vues ont des rayons et des ouvertures différents.
-function positionsRadiales(vivant){
+// Une branche garde assez de largeur pour sa génération la plus dense.
+// Le même espacement sur le cercle occupe un angle plus petit en périphérie.
+const branches=REG.map((_,q)=>P.find(p=>p.g===2&&p.q===q));
+const principale=branches.filter(Boolean).sort((a,b)=>b.n-a.n)[0];
+function positionsRondes(){
+  const place=[],largeur=[];
+  for(let i=N-1;i>=0;i--){
+    const p=P[i],somme=(p.fa?largeur[p.fa.i]:0)+(p.mo?largeur[p.mo.i]:0);
+    largeur[i]=Math.max(1/Math.max(1,p.g),somme)
+  }
+  // Réserver un secteur lisible aux petites branches, puis partager le reste
+  // suivant le nombre et la profondeur des rameaux de chaque grand-parent.
+  const minimum=largeur[0]*.15;
+  for(const p of branches)if(p)largeur[p.i]=Math.max(minimum,largeur[p.i]);
+  for(const p of [ME.fa,ME.mo])if(p&&(p.fa||p.mo))
+    largeur[p.i]=(p.fa?largeur[p.fa.i]:0)+(p.mo?largeur[p.mo.i]:0);
+  function placer(p,bas,haut){
+    place[p.i]=(bas+haut)/2;
+    if(p.fa&&p.mo){
+      const partage=mix(bas,haut,largeur[p.fa.i]/(largeur[p.fa.i]+largeur[p.mo.i]));
+      placer(p.fa,bas,partage);placer(p.mo,partage,haut);
+      if(p.g!==2)place[p.i]=mix(place[p.i],(place[p.fa.i]+place[p.mo.i])/2,p.g===1?1:.52)
+    }else if(p.fa||p.mo)placer(p.fa||p.mo,bas,haut)
+  }
+  placer(ME,0,1);
+  const rotation=principale ? .5-place[principale.i] : 0;
+  return place.map(a=>a+rotation)
+}
+function positionsRamure(){
   const base=P.map(p=>(p.u+.5)/leaves),place=base.slice();
   const niveaux=Array.from({length:MAXG+1},()=>[]);
   for(const p of P)if(p.g)niveaux[p.g].push(p);
   for(const rang of niveaux)rang.sort((a,b)=>a.u-b.u);
-  // Répartir les décalages entre les deux côtés de chaque groupe serré.
-  // Une passe vers les parents puis vers les enfants recentre les attaches.
   for(let tour=0;tour<4;tour++)for(let j=1;j<=MAXG;j++){
     const gen=tour%2?MAXG+1-j:j,rang=niveaux[gen];
     if(!rang.length)continue;
-    const longueur=vivant?Math.PI*1.12*(170+gen*165-45):TAU*gen*RING;
-    // Les générations extérieures sont plus denses. Limiter leur déplacement
-    // pour que les rameaux restent dans le prolongement de leur famille.
-    const espace=vivant?Math.max(33,102-8*gen):clamp(245-19*gen,73,128);
+    const longueur=Math.PI*1.12*(170+gen*165-45);
+    const espace=Math.max(33,102-8*gen);
     const pas=Math.min(.86/rang.length,espace/longueur);
     const blocs=[];
     let decalage=0;
@@ -950,114 +972,7 @@ function positionsRadiales(vivant){
   }
   return place
 }
-const cercle=positionsRadiales(false),ramure=positionsRadiales(true);
-// Seul le rameau de Daniel se retourne pour ouvrir les branches alliées à gauche.
-const pivotChauvin=P.find(p=>p.id==='daniel'&&p.q===2&&p.fa?.id==='louis_chauvin');
-const bordDaniel=[];
-if(pivotChauvin){
-  const mesurerRameau=p=>{
-    if(!p)return;
-    bordDaniel[p.g]=Math.min(bordDaniel[p.g]??Infinity,cercle[p.i]);
-    mesurerRameau(p.fa);mesurerRameau(p.mo)
-  };
-  mesurerRameau(pivotChauvin)
-}
-if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
-  const axes=[
-    [90,137,[0,0,-4,8,9]],
-    [137,179,[0,0,-2,3,4]],
-    [179,365,[0,0,18,36,43,44,28,16,8,3]],
-    [365,450,[0,0,5,0,7,14,16,17,17,16,11,6,3]]
-  ];
-  for(const p of P){
-    if(p.g<2)continue;
-    if(pivotChauvin&&p.q===2){
-      let a=p;
-      while(a.g>3)a=a.ch;
-      const angle=cercle[p.i]*360+90;
-      if(a===pivotChauvin){
-        const axe=[0,0,0,238,233,229,224,219,215,211][p.g]||208;
-        cercle[p.i]=(axe-90)/360-(cercle[p.i]-bordDaniel[p.g])*1.5;
-      }else{
-        const deplacement=[0,0,11,14,21,19,12,10,7,3][p.g]||0;
-        cercle[p.i]+=deplacement*clamp((365-angle)/130)/360;
-      }
-      continue;
-    }
-    const [lo,hi,delta]=axes[p.q],a=cercle[p.i]*360+90;
-    const shift=delta[p.g]||0;
-    const taper=shift<0?clamp((a-lo)/22):clamp((hi-a)/(p.q===2?140:p.q===3?80:27));
-    cercle[p.i]+=shift*taper/360;
-  }
-}
-
-// Espacer une rangée sans jamais échanger deux noms.
-function repartir(ligne,pas,bas,haut){
-  if(!ligne.length)return;
-  pas=Math.min(pas,(haut-bas)/Math.max(1,ligne.length-1));
-  const blocs=[];
-  ligne.forEach((q,i)=>{
-    const b={debut:i,n:1,s:q.cible-i*pas};
-    while(blocs.length&&blocs.at(-1).s/blocs.at(-1).n>b.s/b.n){
-      const a=blocs.pop();b.debut=a.debut;b.n+=a.n;b.s+=a.s
-    }
-    blocs.push(b)
-  });
-  for(const b of blocs)for(let i=b.debut;i<b.debut+b.n;i++)
-    ligne[i].angle=clamp(b.s/b.n,bas,haut-(ligne.length-1)*pas)+i*pas
-}
-if(B.has('abel_bellamy')&&B.has('gelinaud_ma')){
-  const rangs=Array.from({length:MAXG+1},(_,g)=>P.filter(p=>p.q===3&&p.g===g).sort((a,b)=>a.u-b.u));
-  const deg=p=>90+360*cercle[p.i],initial=P.map(deg);
-  for(let tour=0;tour<30;tour++)for(let n=3;n<=MAXG;n++){
-    const g=tour%2?MAXG+3-n:n;
-    const ligne=rangs[g].map(p=>{
-      const parents=[p.fa,p.mo].filter(Boolean);
-      const cible=(.09*initial[p.i]+deg(p.ch)+parents.reduce((s,q)=>s+deg(q),0))/(1.09+parents.length);
-      return {p,cible}
-    });
-    const limite=Math.max(([0,0,0,0,0,0,369,365,360,371,376][g]||332),...P.filter(p=>p.q===2&&p.g===g).map(p=>deg(p)+6));
-    const fin=Math.min(512,...P.filter(p=>p.q<2&&p.g===g).map(p=>deg(p)+352));
-    // Au bord du secteur, les familles qui se prolongent ont besoin de deux sorties.
-    const extra=g===8?1.55:g===7?1.7:0;
-    let marge=0;
-    for(const o of ligne){
-      if(o.p.fa&&o.p.mo&&marge<12)marge+=extra;
-      o.marge=marge;o.cible-=marge
-    }
-    repartir(ligne,Math.min(11,Math.max(86,162-9*g)*180/(Math.PI*g*RING)),limite,fin-marge);
-    for(const o of ligne)o.angle+=o.marge;
-    for(const a of ligne)cercle[a.p.i]=(a.angle-90)/360
-  }
-}
-// Lissage par génération en conservant l'ordre existant et l'orientation Chauvin.
-{
-  const thomas=B.has('abel_bellamy');
-  const angle=p=>90+360*cercle[p.i],initial=P.map(angle);
-  const niveaux=Array.from({length:MAXG+1},(_,g)=>P.filter(p=>p.g===g).sort((a,b)=>angle(a)-angle(b)));
-  for(let tour=0;tour<18;tour++)for(let n=4;n<=MAXG;n++){
-    const g=tour%2?MAXG+4-n:n,rang=niveaux[g];
-    if(!rang.length)continue;
-    const ligne=rang.map(p=>{
-      const parents=[p.fa,p.mo].filter(Boolean);
-      const fixe=thomas&&(p.q<2||p.q===3&&initial[p.i]<432);
-      const poids=fixe?1e6:thomas&&p.q===2?.18:.36;
-      const cible=(poids*initial[p.i]+angle(p.ch)+parents.reduce((s,q)=>s+angle(q),0))/(poids+1+parents.length);
-      return {p,cible}
-    });
-    let marge=0;
-    for(let i=0;i<ligne.length;i++){
-      if(i){
-        const ecart=initial[rang[i].i]-initial[rang[i-1].i];
-        marge+=Math.min(ecart,Math.max(83*180/(Math.PI*g*RING),ecart*.62))
-      }
-      ligne[i].marge=marge;ligne[i].cible-=marge
-    }
-    const debut=initial[rang[0].i],fin=initial[rang.at(-1).i];
-    repartir(ligne,0,debut,fin-marge);
-    for(const o of ligne)cercle[o.p.i]=(o.angle+o.marge-90)/360
-  }
-}
+const cercle=positionsRondes(),ramure=positionsRamure();
 
 const metroRow=[];
 {const chain=h=>{const c=[];for(let p=h;p;p=p.fa)c.push(p);let up=0,dn=0,side=h.q%2;const put=[];
@@ -1085,7 +1000,22 @@ function layouts(){
       if(v==3){w=9;if(Math.abs(y-cy)<1){a=[mix(cx,x,.33),y];b=[mix(cx,x,.66),y]}else{const s=Math.sign(y-cy)*24;a=[cx,y-s];b=[cx-24,y]}}
       if(v==4){const r0=rad(p.ch),r1=rad(p),a0=p.g==1?direction(p):direction(p.ch),a1=direction(p);a=pol(mix(a0,a1,.2),mix(r0,r1,.4));b=pol(mix(a0,a1,.8),mix(r0,r1,.7));w=1.5+Math.sqrt(p.n)*.9}}
       A.set([x,y,...a,...b,x,y,w],p.i*S)});
+    // L'angle évolue dans l'ordre des familles et le rayon avance toujours
+    // d'un anneau au suivant. Une corde cartésienne couperait le cercle intérieur.
+    if(v===0){
+      A.traces=[];
+      for(const p of P)if(p.ch){
+        const tr=A.traces[p.i]=[],fin=ang(p),debut=p.g===1?fin:ang(p.ch);
+        for(let j=0;j<=20;j++){
+          const t=j/20;
+          tr.push(...pol(mix(debut,fin,t*t*(3-2*t)),RING*(p.g-1+t)))
+        }
+      }
+    }
     let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(p=>{const[x,y]=xy[p.i];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)});
+    if(A.traces)for(const tr of A.traces)if(tr)for(let j=0;j<tr.length;j+=2){
+      x0=Math.min(x0,tr[j]);x1=Math.max(x1,tr[j]);y0=Math.min(y0,tr[j+1]);y1=Math.max(y1,tr[j+1])
+    }
     placerPousses(v,A);
     A.box=[x0,y0,x1,y1];A.fit=v==5?[x0-100,y0-100,x1+100,y1+100]:A.box;return A})}
 
@@ -1095,9 +1025,20 @@ let wt=only(view),wf=only(view),morph=1,mt=0,cam={x:0,y:0,k:.1},kfit=.1,fly=null
 const MORPH_MS=1050, PERSON_MS=920, GENERATION_MS=620;
 
 const compact=()=>W<761&&H>540;
+const legendeDessous=()=>H>540&&(W<1060||W<H+485);
+// Sur tablette et téléphone en paysage, laisser libre la colonne des commandes.
+const colonneOutils=()=>!compact()&&(legendeDessous()||H<=540)?Math.min(210,W*.25):0;
 let dureeVue=MORPH_MS;
-const fit=v=>{const [a,b,c,d]=cadrePistes(v),small=compact(),top=small?(H>550?112:pistesVisibles?122:76):v==2||v==3?74:30,bot=small?(H>550?(pistesVisibles?180:132):pistesVisibles?170:142):90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
-  return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}};
+const fit=v=>{
+  const [a,b,c,d]=cadrePistes(v),small=compact(),plat=v===2||v===3;
+  const rond=v===0&&principale,etroit=legendeDessous();
+  const top=rond?(small?170:H<=540?121:etroit?136:85):small?(H>550?112:pistesVisibles?122:76):plat?74:30;
+  const bot=rond?(small?(pistesVisibles?180:132)+112:etroit?182:138):small?(H>550?(pistesVisibles?180:132):pistesVisibles?170:142):90;
+  const pad=small?22:45,side=rond?colonneOutils():!small&&plat?160:0;
+  const largeur=rond&&!small&&!etroit&&H>540?Math.max(W*.55,W-490):W-pad*2-side;
+  const k=Math.min(largeur/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
+  return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}
+};
 /* trajet de van Wijk : on recule, on avance, on se pose */
 const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
   const w0=W/cam.k,w1=W/t.k,dx=t.x-cam.x,dy=t.y-cam.y,d=Math.hypot(dx,dy),c={...cam},r=1.35;let at;
@@ -4004,13 +3945,47 @@ function draw(t,dt){
   const prioriteAlgerie=compact()&&cam.k>=.15&&pointsPistes.some(z=>z.a.recherche);
   if(prioriteAlgerie)nomsPistes(true);
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
-  const far=clamp((2.3-rz)/.8)*clamp((grow-MAXG+4)/3);
+  const rond=view===0&&morph===1;
+  const far=(rond?clamp((1.22-rz)/.18):clamp((2.3-rz)/.8))*clamp((grow-MAXG+4)/3);
   const branchFont='400 '+(W<380?20:25)+'px "Young Serif",Georgia,serif';
-  if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{let x=0,y=0,n=0,all=0,b0=9e3;r.top??=Math.max(...P.filter(p=>p.q==q).map(p=>p.g));for(const p of P)if(p.g>1&&p.q==q){all++;if(p.b)b0=Math.min(b0,p.b);if(p.g>r.top*.45){x+=cur[p.i*S];y+=cur[p.i*S+1];n++}}
-    T(x/n,y/n);x=pt[0];y=pt[1];r.lab=[x,y,all,b0];g.font=branchFont;
-    const w=Math.max(W<380?95:150,g.measureText(r.n).width,pistesVisibles?sousTitreBranche(q,all,b0).length*6.6:0)+16;
+  if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{
+    const branche=branches[q];
+    if(!branche){r.lab=null;return}
+    let x=0,y=0,n=0,b0=9e3;
+    const all=branche.n;
+    r.top??=Math.max(...P.filter(p=>p.q===q).map(p=>p.g));
+    for(const p of P)if(p.g>1&&p.q===q){
+      if(p.b)b0=Math.min(b0,p.b);
+      if(p.g>r.top*.45){x+=cur[p.i*S];y+=cur[p.i*S+1];n++}
+    }
+    T(x/n,y/n);x=pt[0];y=pt[1];
+    g.font=branchFont;
+    const titre=g.measureText(r.n).width;
+    g.font='500 13px Figtree,sans-serif';
+    const w=Math.max(titre,g.measureText(sousTitreBranche(q,all,b0)).width)+16;
+    if(rond){
+      // Nom et compteur restent hors de la ramure dans la vue d'ensemble.
+      const [,haut,,bas]=cadrePistes(0);
+      const cote=(q-principale.q+4)%4;
+      const disponible=W-colonneOutils();
+      if(!cote){
+        x=disponible/2;y=Y(haut)-34
+      }else if(cote===2){
+        x=disponible/2;y=Y(bas)+(legendeDessous()?94:44)
+      }else{
+        const sens=cote===1?1:-1;
+        if(legendeDessous()){
+          x=disponible/2+sens*disponible/4;y=Y(bas)+38
+        }else{
+          // Suivre le bord de la branche à la hauteur du texte.
+          let bord=sens*x;
+          for(const p of P)if(Math.abs(p.y-y)<44)bord=Math.max(bord,sens*p.x);
+          x=sens*(bord+w/2+18)
+        }
+      }
+    }
     x=clamp(x,w/2+3,W-w/2-3);
-    for(let t=0;t<6;t++)for(const o of REG.slice(0,q)){const ox=(w+o.lw)/2-Math.abs(x-o.lab[0]),oy=54-Math.abs(y-o.lab[1]);if(ox>0&&oy>0){const shifted=x+ox*(x<o.lab[0]?-1:1);if(ox<oy*1.5&&shifted>w/2&&shifted<W-w/2)x=shifted;else y+=oy*(y<o.lab[1]?-1:1)}}
+    for(let t=0;t<6;t++)for(const o of REG.slice(0,q)){if(!o.lab)continue;const ox=(w+o.lw)/2-Math.abs(x-o.lab[0]),oy=54-Math.abs(y-o.lab[1]);if(ox>0&&oy>0){const shifted=x+ox*(x<o.lab[0]?-1:1);if(ox<oy*1.5&&shifted>w/2&&shifted<W-w/2)x=shifted;else y+=oy*(y<o.lab[1]?-1:1)}}
     x=clamp(x,w/2+3,W-w/2-3);
     r.lab=[x,y,all,b0];r.lw=w;boxes.push([x-w/2,y-28,w,54]);
     if(far>.25)targets.push({branch:q,x,y:y-1,w,h:54})});
@@ -4065,6 +4040,7 @@ function draw(t,dt){
     p.la=(still||protection)?+ok:clamp(p.la+(ok?dt:-dt)/160);
     if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=protection?p.y+p.nomDY:ly(p);p.ln.forEach((l,i)=>text(l,p.x+(protection?p.nomDX:0),y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
   if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{
+    if(!r.lab)return;
     const[x,y,n,b]=r.lab;
     text(r.n,x,y,glass>.5?CREAM:r.c,far,branchFont);
     text(sousTitreBranche(q,n,b),x,y+19,CREAM,far,'500 13px Figtree,sans-serif')
@@ -4326,7 +4302,7 @@ function sousTitreBranche(q,n,b){
   const {ancetres,recherches}=pistesBranche[q],mot=k=>k+(k>1?' pistes':' piste');
   if(pistesVisibles&&ancetres)return n+ancetres+' ancêtres, dont '+mot(ancetres);
   if(pistesVisibles&&recherches)return n+' ancêtres + '+mot(recherches);
-  return n+' ancêtres'+(W>=380&&n>10&&b<9e3?' depuis '+b:'')
+  return n+(n===1?' ancêtre':' ancêtres')+(W>=380&&n>10&&b<9e3?' depuis '+b:'')
 }
 /* Le plan temporaire inclut les pistes dans le calcul des emplacements.
    Seuls les nœuds de dessin sont ajoutés. P, les parents et les compteurs restent intacts. */
@@ -4340,6 +4316,11 @@ function placerPousses(v,A){
   const pas=plat?Math.abs(A[P.find(p=>p.g===1).i*S]-A[0]):v===1?165:v===4?190:RING,vide=plat?24:58;
   for(const p of P){
     const i=p.i*S;pris.push([A[i],A[i+1]]);if(!p.ch)continue;
+    if(A.traces){
+      const tr=liens[p.i]=A.traces[p.i];
+      for(let j=4;j<tr.length-2;j+=4)pris.push([tr[j],tr[j+1]]);
+      continue
+    }
     const c=p.ch.i*S,t=[A[c],A[c+1]];
     for(let j=1;j<=8;j++){
       const q=j/8,m=1-q;let x,y;
