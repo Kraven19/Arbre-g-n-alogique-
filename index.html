@@ -918,7 +918,7 @@ function positionsRondes(){
   }
   // Réserver un secteur lisible aux petites branches, puis partager le reste
   // suivant le nombre et la profondeur des rameaux de chaque grand-parent.
-  const minimum=largeur[0]*.15;
+  const minimum=largeur[0]*(branches.filter(Boolean).length===2 ? .27 : .15);
   for(const p of branches)if(p)largeur[p.i]=Math.max(minimum,largeur[p.i]);
   for(const p of [ME.fa,ME.mo])if(p&&(p.fa||p.mo))
     largeur[p.i]=(p.fa?largeur[p.fa.i]:0)+(p.mo?largeur[p.mo.i]:0);
@@ -980,8 +980,27 @@ const metroRow=[];
     if(side){put.push([b,dn+1+b.up]);dn+=1+b.up+b.dn}else{put.push([b,-(up+1+b.dn)]);up+=1+b.up+b.dn}side=!side}
   return{up,dn,put,c}};
  const lay=(b,y)=>{b.c.forEach(p=>metroRow[p.i]=y);b.put.forEach(([k,o])=>lay(k,y+o))};lay(chain(ME),0)}
+// Sur un plan dense, une lignée de deux personnes ne doit pas voir son
+// nom repoussé au-delà des lignes voisines. Écarter les groupes de stations
+// sans modifier leur ordre ni les correspondances sur une même rangée.
+function niveauxMetro(){
+  const familles=new Map();
+  for(const p of P)if(p.g>=2)familles.set(metroRow[p.i],p.q);
+  const rangs=[...new Set(metroRow)].sort((a,b)=>a-b);
+  const y=new Map();let avant,ecart=0;
+  const intervalle=rangs.length*(compact() ? .19 : .085);
+  for(const i of rangs){
+    const q=familles.get(i);
+    if(q!=null&&avant!=null&&q!==avant)ecart+=intervalle;
+    y.set(i,i+ecart);
+    if(q!=null)avant=q
+  }
+  return metroRow.map(i=>y.get(i)-y.get(0))
+}
 function layouts(){
+  const metro=niveauxMetro();
   const asp=clamp(W/Math.max(200,H-210),.55,2.1),pol=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r],hgt=leaves*30;
+  const pasGeneration=Math.max(compact()?54:100,hgt*asp/13);
   const mid=p=>(p.lo+p.hi)/2/leaves*TAU+Math.PI/2;
   const span=REG.map((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q).map(p=>p.u);return[Math.min(...a),Math.max(...a)]});
   const arm=p=>{if(p.g<2)return p.g?(p.sex?0:Math.PI)+.2:0;const[a,b]=span[p.q];return[2.5,3.9,-.65,.75][p.q]+((p.u-a)/(b-a||1)-.5)*1.12*Math.min(1,.35+p.g*.09)+p.g*.27};
@@ -989,8 +1008,8 @@ function layouts(){
     const ang=p=>v==1?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):v==5?mid(p):v==4?arm(p):cercle[p.i]*TAU+Math.PI/2;
     const rad=p=>v==1?(p.g?170+p.g*165+((p.i*37)%90-45):0):v==4?(p.g?110+p.g*190+((p.i*53)%110-55):0):p.g*RING;
     P.forEach(p=>{xy[p.i]=v==1?(p.g?(([x,y])=>[x*1.12,y-650])(pol(ang(p),rad(p))):[0,150]):
-      v==2?[-p.g*hgt*asp/13,(p.u-leaves/2)*30+Math.sin(p.g*1.3+p.u*.05)*24]:
-      v==3?[-p.g*hgt*asp/13,metroRow[p.i]*30]:pol(ang(p),rad(p))});
+      v==2?[-p.g*pasGeneration,(p.u-leaves/2)*30+Math.sin(p.g*1.3+p.u*.05)*24]:
+      v==3?[-p.g*pasGeneration,metro[p.i]*30]:pol(ang(p),rad(p))});
     const direction=ang;
     P.forEach(p=>{const[x,y]=xy[p.i],[cx,cy]=p.ch?xy[p.ch.i]:[x,y];let a=[x,y],b=[x,y],w=3;
       if(p.ch){
@@ -1017,7 +1036,15 @@ function layouts(){
       x0=Math.min(x0,tr[j]);x1=Math.max(x1,tr[j]);y0=Math.min(y0,tr[j+1]);y1=Math.max(y1,tr[j+1])
     }
     placerPousses(v,A);
-    A.box=[x0,y0,x1,y1];A.fit=v==5?[x0-100,y0-100,x1+100,y1+100]:A.box;return A})}
+    // Inclure les bords des secteurs, y compris les quarts de cercle très ouverts.
+    if(v===5)for(const p of P)if(p.g){
+      const debut=p.lo/leaves,fin=p.hi/leaves,r=(p.g+.5)*RING;
+      for(const f of [debut,fin,0,.25,.5,.75,1])if(f>=debut&&f<=fin){
+        const [x,y]=pol(f*TAU+Math.PI/2,r);
+        x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)
+      }
+    }
+    A.box=[x0,y0,x1,y1];A.fit=A.box;return A})}
 
 /* ---------- caméra ---------- */
 let view=0;try{view=clamp(+localStorage.forme||0,0,V-1)|0}catch{}
@@ -1034,10 +1061,27 @@ const fit=v=>{
   const rond=v===0&&principale,etroit=legendeDessous();
   const top=rond?(small?170:H<=540?121:etroit?136:85):small?176:plat?74:30;
   const bot=rond?(small?(pistesVisibles?180:132)+112:etroit?182:138):small?(pistesVisibles?244:198):90;
-  const pad=small?22:45,side=rond?colonneOutils():!small&&plat?160:0;
-  const largeur=rond&&!small&&!etroit&&H>540?Math.max(W*.55,W-490):W-pad*2-side;
-  const k=Math.min(largeur/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
-  return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}
+  // Laisser un couloir du côté où plusieurs petites branches se côtoient.
+  let gauche=0,droite=0;
+  if(small&&MAXG>5&&(v===1||v===5)){
+    const cotes=branches.filter(Boolean).map(p=>L[v][p.i*S]<0?-1:1);
+    const reserve=Math.min(97,W*.25);
+    if(cotes.filter(s=>s<0).length>=2)gauche=reserve;
+    if(cotes.filter(s=>s>0).length>=2)droite=reserve;
+    if(gauche&&droite){
+      // Le secteur le plus horizontal a le moins de place au-dessus ou au-dessous.
+      const laterale=branches.filter(Boolean).sort((a,b)=>Math.abs(L[v][a.i*S+1])-Math.abs(L[v][b.i*S+1]))[0];
+      if(L[v][laterale.i*S]<0)droite=0;else gauche=0
+    }
+  }
+  if(small&&v===4&&MAXG>10){
+    const mineures=branches.filter(p=>p&&p.n<=5);
+    if(mineures.length)droite=45
+  }
+  const pad=small&&plat?38:small?22:45,side=rond?colonneOutils():!small&&plat?160:0;
+  const largeur=rond&&!small&&!etroit&&H>540?Math.max(W*.55,W-490):W-pad*2-side-gauche-droite;
+  const k=Math.min(plat?1.06:Infinity,largeur/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
+  return{x:(a+c)/2+(side+droite-gauche)/2/k,y:(b+d)/2-(top-bot)/2/k,k}
 };
 /* trajet de van Wijk : on recule, on avance, on se pose */
 const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
@@ -3811,64 +3855,154 @@ function nommeLieux(){
     }
   }
 }
-// Une même recherche de place libre pour les six formes et toutes les racines.
-// Cumuler les points par rectangle pour tester une légende en temps constant.
-function placerLegendes(){
+// Le centre de gravité d’une spirale peut tomber dans une autre lignée.
+// Chercher le long du contour de chaque groupe et comparer les places ensemble.
+let cacheLegendes;
+function placerLegendes(font){
+  const rond=view===0;
+  const titres=[];
+  for(const branche of branches)if(branche){
+    const q=branche.q,r=REG[q],points=P.filter(p=>p.g>=2&&p.q===q);
+    const date=Math.min(...points.map(p=>p.b||9e3)),n=points.length;
+    g.font=font;const titre=g.measureText(r.n).width;
+    g.font='500 13px Figtree,sans-serif';
+    const w=Math.ceil(Math.max(titre,g.measureText(sousTitreBranche(q,n,date)).width)+16);
+    titres.push({q,branche,points,n,date,w})
+  }
+  if(!titres.length)return [];
+  // La grille et le choix des emplacements sont réutilisables à caméra fixe.
+  const cle=[W,H,view,cam.x,cam.y,cam.k,pistesVisibles,Math.round((spin.a||0)*100),ui.flat(),titres.map(t=>t.w)].join('|');
+  if(cacheLegendes?.cle===cle)return cacheLegendes.liste;
   const pas=7,cols=Math.ceil(W/pas)+1,lignes=Math.ceil(H/pas)+1;
-  const grille=new Int32Array(cols*lignes);
-  function marquer(x,y){
-    if(x>=0&&y>=0&&x<W&&y<H)grille[(1+Math.floor(y/pas))*cols+1+Math.floor(x/pas)]++
+  const table=()=>new Int32Array(cols*lignes),tout=table(),familles=REG.map(table);
+  function marquer(x,y,q){
+    if(x<0||y<0||x>=W||y>=H)return;
+    const i=(1+Math.floor(y/pas))*cols+1+Math.floor(x/pas);
+    tout[i]++;if(q!=null)familles[q][i]++
   }
   for(const p of P){
-    marquer(p.x,p.y);
-    if(view===5&&morph===1&&p.g){
+    const q=p.g>=2?p.q:null;
+    marquer(p.x,p.y,q);
+    if(view===5&&p.g){
       const [a,b]=secteur(p),rayon=(p.g+.5)*RING*cam.k;
+      const epaisseur=RING*cam.k,prof=Math.ceil(epaisseur/pas);
       const n=Math.ceil((b-a)*TAU*rayon/pas);
       for(let j=0;j<=n;j++){
         const angle=mix(a,b,j/(n||1))*TAU+Math.PI/2;
-        marquer(ME.x+rayon*Math.cos(angle),ME.y+rayon*Math.sin(angle))
+        const ux=Math.cos(angle),uy=Math.sin(angle);
+        for(let i=0;i<=prof;i++){
+          const r=rayon-epaisseur*i/prof;
+          marquer(ME.x+r*ux,ME.y+r*uy,q)
+        }
       }
+      continue
     }
-    const tr=morph===1&&L[view].liens?.[p.i];
+    const tr=L[view].liens?.[p.i];
     if(!tr)continue;
-    for(let i=2;i<tr.length-2;i+=2){
-      T(tr[i],tr[i+1]);marquer(pt[0],pt[1])
+    let x=p.ch.x,y=p.ch.y;
+    for(let i=2;i<tr.length;i+=2){
+      const [u,v]=T(tr[i],tr[i+1]);
+      const nb=Math.max(1,Math.ceil(Math.max(Math.abs(u-x),Math.abs(v-y))/pas));
+      for(let j=1;j<=nb;j++)marquer(mix(x,u,j/nb),mix(y,v,j/nb),q);
+      x=u;y=v
     }
   }
-  for(let j=1;j<lignes;j++){
+  // Sommes cumulées pour tester un rectangle et son voisinage à coût constant.
+  for(const grille of [tout,...familles])for(let j=1;j<lignes;j++){
     let somme=0;
     for(let i=j*cols+1;i<(j+1)*cols;i++){
       somme+=grille[i];grille[i]=somme+grille[i-cols]
     }
   }
-  const reserves=[...ui,[ME.x-22,ME.y-12,44,48]];
-  return (x,y,w)=>{
-    const demi=w/2,gauche=demi+3,droite=W-gauche;
-    x=clamp(x,gauche,droite);y=clamp(y,31,H-29);
-    let meilleur=Infinity,position=[x,y];
-    function essayer(u,v){
-      const cout=(x-u)**2+(y-v)**2;
-      if(cout>=meilleur)return;
-      const l=u-demi,h=v-28;
-      for(const b of reserves)if(l<b[0]+b[2]&&l+w>b[0]&&h<b[1]+b[3]&&h+54>b[1])return;
-      const a=Math.floor(l/pas),b=Math.ceil((l+w)/pas);
-      const c=Math.floor(h/pas)*cols,d=Math.ceil((h+54)/pas)*cols;
-      if(grille[d+b]-grille[d+a]-grille[c+b]+grille[c+a])return;
-      meilleur=cout;position=[u,v]
-    }
-    essayer(x,y);
-    for(let j=0;(j*pas)**2<meilleur&&j*pas<=H;j++){
-      for(const v of j?[y-j*pas,y+j*pas]:[y]){
-        if(v<31||v>H-29)continue;
-        for(let i=0;i*pas<=W&&pas*pas*(i*i+j*j)<meilleur;i++){
-          if(x-i*pas>=gauche)essayer(x-i*pas,v);
-          if(i&&x+i*pas<=droite)essayer(x+i*pas,v)
-        }
-      }
-    }
-    reserves.push([position[0]-demi,position[1]-28,w,54]);
-    return position
+  function nombre(grille,x,y,dx,dy){
+    const a=Math.max(0,Math.floor((x-dx)/pas)),b=Math.min(cols-1,Math.ceil((x+dx)/pas));
+    const c=Math.max(0,Math.floor((y-dy)/pas))*cols,d=Math.min(lignes-1,Math.ceil((y+dy)/pas))*cols;
+    return grille[d+b]-grille[d+a]-grille[c+b]+grille[c+a]
   }
+  g.font='500 14px Figtree,sans-serif';
+  const largeur=Math.max(24,g.measureText(WHO).width/2+5);
+  const centreNom=clamp(ME.x,largeur+3,W-largeur-3);
+  const reserves=[...ui,[centreNom-largeur,ME.y-14,largeur*2,53]];
+  for(const t of titres){
+    const {q,branche,points,n,w}=t,demi=w/2;
+    const axe=Math.atan2(branche.y-ME.y,branche.x-ME.x),ux=Math.cos(axe),uy=Math.sin(axe);
+    const haut=rond&&branche===principale;
+    const x0=points.reduce((s,p)=>s+p.x,0)/n,y0=points.reduce((s,p)=>s+p.y,0)/n;
+    const rayon=Math.max(...points.map(p=>p.g))*RING*cam.k;
+    const marge=view===1?Math.ceil(82*cam.k)+3:view===4?5:Math.min(14,Math.max(2,Math.ceil(12*cam.k)));
+    const sommet=haut?Y(cadrePistes(0)[1])-37:0;
+    const cases=new Map();
+    function essayer(x,y){
+      if(x<demi+3||x>W-demi-3||y<30||y>H-30)return;
+      if(nombre(tout,x,y,demi+marge,27+marge))return;
+      for(const [a,b,l,h] of reserves)if(x+demi>a&&x-demi<a+l&&y+27>b&&y-27<b+h)return;
+      // Favoriser le contact avec sa propre couleur, même pour un seul ancêtre.
+      let cout=0;
+      for(const r of [14,28,49,84,140]){
+        const proches=nombre(familles[q],x,y,demi+r,27+r);
+        if(!proches)cout+=r*2;
+        if(r<=28&&nombre(tout,x,y,demi+r,27+r)>proches)cout+=proches?12:65
+      }
+      if(rond||view===5){
+        const dx=x-ME.x,dy=y-ME.y;
+        cout+=Math.abs(dx*uy-dy*ux)*.95+Math.abs(dx*ux+dy*uy-rayon-38)*.36;
+        if(dx*ux+dy*uy<0)cout+=250;
+        if(haut)cout+=Math.abs(x-(W-colonneOutils())/2)*2+Math.abs(y-sommet)*2
+      }else{
+        cout+=Math.hypot((x-x0)*(view===3||view===2 ? .35 : 1),y-y0)*.32;
+        // Préférer un rameau devant le milieu du nom plutôt qu’à son extrémité.
+        if(!nombre(familles[q],x,y,demi*.65,57)&&!nombre(familles[q],x,y,demi+30,17))cout+=18
+      }
+      if(view===3)cout+=Math.abs(y-y0)*.85;
+      if(view===1&&(x0-ME.x)*(x-ME.x)<0)cout+=180;
+      const id=Math.floor(y/24)*cols+Math.floor(x/32);
+      if(!cases.has(id)||cases.get(id).cout>cout)cases.set(id,{x,y,w,cout,q,n,date:t.date})
+    }
+    if(haut)essayer((W-colonneOutils())/2,sommet);
+    const pasX=compact()?7:12,pasY=8;
+    for(let y=31;y<=H-30;y+=pasY)for(let x=demi+4;x<=W-demi-3;x+=pasX)essayer(x,y);
+    t.choix=[...cases.values()].sort((a,b)=>a.cout-b.cout);
+    // À distance comparable privilégier une personne du bon rameau en vue directe.
+    // L’arc extérieur du vitrail, lui, sert déjà de repère.
+    if(view!==5||n===1){
+      const proches=t.choix.splice(0,32);
+      for(const c of proches){
+        const {x,y}=c;
+        let distance=Infinity;
+        for(const p of points){
+          const u=clamp(p.x,x-demi+8,x+demi-8),v=clamp(p.y,y-23,y+23);
+          const d=Math.hypot(u-p.x,v-p.y);
+          if(d>=distance)continue;
+          let libre=true;
+          for(let i=4;i<d-6;i+=5){
+            const a=mix(u,p.x,i/d),b=mix(v,p.y,i/d);
+            if(nombre(tout,a,b,1,1)>nombre(familles[q],a,b,1,1)){libre=false;break}
+          }
+          if(libre){distance=d;c.repere={u,v,p,d}}
+        }
+        c.cout+=Math.min(220,distance)*1.6
+      }
+      t.choix=proches.sort((a,b)=>a.cout-b.cout).concat(t.choix)
+    }
+  }
+  // Un nom long ou une branche minuscule dispose parfois d’une seule bonne place.
+  // Essayer les ordres possibles (quatre légendes au maximum) avant de trancher.
+  let meilleur=Infinity,liste=[];
+  function choisir(reste,poses,cout){
+    if(!reste.length){meilleur=cout;liste=poses;return}
+    for(const t of reste){
+      const c=t.choix.find(c=>poses.every(b=>Math.abs(b.x-c.x)>=(b.w+c.w)/2+3||Math.abs(b.y-c.y)>=56));
+      if(c&&cout+c.cout<meilleur)choisir(reste.filter(a=>a!==t),[...poses,c],cout+c.cout)
+    }
+  }
+  choisir(titres,[],0);
+  // En cas de manque de place, garder les légendes qui tiennent encore.
+  if(!liste.length)for(const t of titres){
+    const c=t.choix.find(c=>liste.every(b=>Math.abs(b.x-c.x)>=(b.w+c.w)/2+3||Math.abs(b.y-c.y)>=56));
+    if(c)liste.push(c)
+  }
+  cacheLegendes={cle,liste};
+  return liste
 }
 function draw(t,dt){
   if(avantLieux&&!$('recit').hidden)cadrerRecit();
@@ -4004,72 +4138,28 @@ function draw(t,dt){
   const prioriteAlgerie=compact()&&cam.k>=.15&&pointsPistes.some(z=>z.a.recherche);
   if(prioriteAlgerie)nomsPistes(true);
   /* noms : le contenu change avec la distance, et rien ne se chevauche */
-  const rond=view===0&&morph===1;
-  const far=clamp((1.22-rz)/.18)*clamp((grow-MAXG+4)/3);
-  const branchFont='400 '+(W<380||compact()&&!rond?20:25)+'px "Young Serif",Georgia,serif';
-  const placerNom=far>0&&!sel&&!tour&&placerLegendes();
-  if(placerNom)REG.forEach((r,q)=>{
-    const branche=branches[q];
-    if(!branche){r.lab=null;return}
-    let x=0,y=0,n=0,b0=9e3;
-    const all=branche.n;
-    r.top??=Math.max(...P.filter(p=>p.q===q).map(p=>p.g));
-    for(const p of P)if(p.g>1&&p.q===q){
-      if(p.b)b0=Math.min(b0,p.b);
-      if(p.g>r.top*.45){x+=cur[p.i*S];y+=cur[p.i*S+1];n++}
-    }
-    T(x/n,y/n);x=pt[0];y=pt[1];
-    g.font=branchFont;
-    const titre=g.measureText(r.n).width;
-    g.font='500 13px Figtree,sans-serif';
-    const w=Math.max(titre,g.measureText(sousTitreBranche(q,all,b0)).width)+16;
-    if(rond){
-      // Nom et compteur restent hors de la ramure dans la vue d'ensemble.
-      const [,haut,,bas]=cadrePistes(0);
-      const cote=(q-principale.q+4)%4;
-      const disponible=W-colonneOutils();
-      if(!cote){
-        x=disponible/2;y=Y(haut)-34
-      }else if(cote===2&&(legendeDessous()||H<=540||pistesVisibles)){
-        x=disponible/2;y=Y(bas)+(legendeDessous()?94:44)
-      }else{
-        const sens=cote===1?1:-1;
-        // Prolonger l'axe du grand-parent jusqu'au bord de son rameau.
-        // Une branche voisine plus longue ne doit pas décaler la légende
-        // simplement parce qu'elle passe à la même hauteur.
-        const dx=branche.x-ME.x,dy=branche.y-ME.y;
-        const rayon=Math.hypot(dx,dy),ux=dx/rayon,uy=dy/rayon;
-        if(legendeDessous()){
-          const ancre=ME.x+ux*(r.top*RING*k+20);
-          const milieu=disponible/2;
-          const marge=colonneOutils()?16:4;
-          x=milieu+sens*clamp(sens*(ancre-milieu),Math.min(w/2+4,milieu/2),milieu-w/2-marge);
-          y=Y(bas)+38
-        }else if(uy>.38&&H<=540){
-          // En paysage, les trois noms tiennent sur la même ligne sous le cercle.
-          x=disponible/2+sens*Math.min(disponible/3,Math.max(108,w+8));y=Y(bas)+44
-        }else if(uy>.38&&!pistesVisibles){
-          let distance=rayon;
-          const a=(w/2+6)/Math.abs(ux||1e-9),b=37/uy;
-          for(const p of P){
-            // Intervalle sur lequel le rectangle du texte couvrirait ce point.
-            const u=(p.x-ME.x)/(ux||1e-9),v=(p.y-ME.y)/uy;
-            const sortie=Math.min(u+a,v+b);
-            if(sortie>=Math.max(u-a,v-b))distance=Math.max(distance,sortie)
-          }
-          x=ME.x+ux*distance;y=ME.y+uy*distance
-        }else{
-          // Suivre le bord de la branche à la hauteur du texte.
-          const direction=Math.sign(ux)||sens;
-          let bord=direction*x;
-          for(const p of P)if(Math.abs(p.y-y)<44)bord=Math.max(bord,direction*p.x);
-          x=direction*(bord+w/2+18)
+  const far=morph===1&&!fly?clamp((1.22-rz)/.18)*clamp((grow-MAXG+4)/3):0;
+  const branchFont='400 '+(W<380||compact()?20:25)+'px "Young Serif",Georgia,serif';
+  if(far>0&&!sel&&!tour){
+    for(const r of REG)r.lab=null;
+    const places=placerLegendes(branchFont);
+    for(const {q,x,y,n,date,w,repere} of places){
+      if(repere&&repere.d>Math.max(26,view===1?88*k+12:0)){
+        const {u,v,p,d}=repere;
+        const fin=view===5?RING*k/2+3:view===1?Math.max(8,80*k):6;
+        // Filet pointillé distinct des liens familiaux, sans traverser un autre nom.
+        const libre=places.every(b=>b.q===q||Math.max(u,p.x)<b.x-b.w/2||Math.min(u,p.x)>b.x+b.w/2||
+          Math.max(v,p.y)<b.y-27||Math.min(v,p.y)>b.y+27);
+        if(libre&&d>fin+9){
+          g.save();g.strokeStyle=REG[q].c;g.globalAlpha=far*.75;
+          g.setLineDash([2,4]);g.lineWidth=1.3;g.beginPath();g.moveTo(u,v);
+          g.lineTo(mix(p.x,u,fin/d),mix(p.y,v,fin/d));g.stroke();g.restore()
         }
       }
+      REG[q].lab=[x,y+1,n,date];boxes.push([x-w/2,y-27,w,54]);
+      if(far>.25)targets.push({branch:q,x,y,w,h:54})
     }
-    [x,y]=placerNom(x,y,w);
-    r.lab=[x,y,all,b0];boxes.push([x-w/2,y-28,w,54]);
-    if(far>.25)targets.push({branch:q,x,y:y-1,w,h:54})});
+  }
   const lvl=rz<2.2?0:rz<5?1:rz<11?2:3,LH=16;let cnt=0;
   const cand=act?[...new Set([...on,...byWeight])]:byWeight;
   const ly=p=>glass>.5&&p!=ME?p.y-p.ln.length*LH/2:p.y+(p==ME?16:clamp(12*k,3,13)+5);
@@ -4085,6 +4175,7 @@ function draw(t,dt){
   const montre=new Set(),noms=new Set();
   const essaie=(p,n)=>{const l=lignes(p,n);g.font='500 14px Figtree,sans-serif';let w=0;for(const x of l)w=Math.max(w,g.measureText(x).width);
     const avant=p.ln;p.ln=l;const b=[p.x-w/2-5,ly(p)-2,w+10,l.length*LH+4];
+    if(p===ME)b[0]=clamp(b[0],3,W-b[2]-3);
     if(protection&&view!==5){
       const h=b[3],w=b[2],r=p===ME?19:clamp(12*k,3,13)+5;
       const places=[[0,r],[0,-r-h]];
@@ -4119,7 +4210,7 @@ function draw(t,dt){
     for(;n;n--)if(essaie(p,n)){noms.add(p.sn);break}}
   for(const p of P){const ok=montre.has(p);
     p.la=(still||protection)?+ok:clamp(p.la+(ok?dt:-dt)/160);
-    if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=protection?p.y+p.nomDY:ly(p);p.ln.forEach((l,i)=>text(l,p.x+(protection?p.nomDX:0),y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
+    if(p.la>0&&p.ln){const a=p.la*(act&&!on.has(p)?.3:1),y=protection?p.y+p.nomDY:ly(p);p.ln.forEach((l,i)=>text(l,p.x+(protection||p===ME?p.nomDX:0),y+12+i*LH,i&&glass<.5?'#b4c9bb':CREAM,a,(i?'400 13px':'500 14px')+' Figtree,sans-serif'))}}
   if(far>0&&!sel&&!tour)REG.forEach((r,q)=>{
     if(!r.lab)return;
     const[x,y,n,b]=r.lab;
@@ -4383,7 +4474,7 @@ function sousTitreBranche(q,n,b){
   const {ancetres,recherches}=pistesBranche[q],mot=k=>k+(k>1?' pistes':' piste');
   if(pistesVisibles&&ancetres)return n+ancetres+' ancêtres, dont '+mot(ancetres);
   if(pistesVisibles&&recherches)return n+' ancêtres + '+mot(recherches);
-  const court=view===0?H<=540&&q!==principale?.q:compact();
+  const court=view===0?(compact()||H<=540)&&q!==principale?.q:compact();
   return n+(n===1?' ancêtre':' ancêtres')+(!court&&W>=380&&n>10&&b<9e3?' depuis '+b:'')
 }
 /* Le plan temporaire inclut les pistes dans le calcul des emplacements.
